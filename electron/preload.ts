@@ -71,6 +71,10 @@ const api = {
   // Notificações Nativas do Sistema Operacional (Windows Pop-up)
   showNotification: (payload: { title: string; body: string; silent?: boolean }) =>
     ipcRenderer.invoke('notification:show', payload),
+
+  // Auto-Launch (Inicialização com o Windows)
+  getAutoLaunch: () => ipcRenderer.invoke('app:getAutoLaunch'),
+  setAutoLaunch: (enable: boolean) => ipcRenderer.invoke('app:setAutoLaunch', enable),
 };
 
 contextBridge.exposeInMainWorld('electronAPI', api);

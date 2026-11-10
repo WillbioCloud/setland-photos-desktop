@@ -19,3 +19,12 @@
   SetRegView default
 !macroend
 
+!macro customInstall
+  DetailPrint "Registrando Setland Fotos para iniciar com o Windows..."
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Setland Fotos" '"$appExe"'
+!macroend
+
+!macro customUnInstall
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Setland Fotos"
+!macroend
+

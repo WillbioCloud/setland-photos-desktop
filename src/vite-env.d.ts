@@ -43,6 +43,8 @@ export interface ElectronAPI {
   isMaximized?: () => Promise<boolean>;
   setTitleBarOverlay?: (options: { color: string; symbolColor: string; height?: number }) => Promise<void>;
   showNotification?: (payload: { title: string; body: string; silent?: boolean }) => Promise<boolean>;
+  getAutoLaunch?: () => Promise<boolean>;
+  setAutoLaunch?: (enable: boolean) => Promise<boolean>;
 }
 
 declare global {

@@ -9,6 +9,8 @@ import { createClientFolder, ensureClientFolder, uploadPhoto, sanitizeDriveFolde
 import dotenv from 'dotenv';
 import { autoUpdater } from 'electron-updater';
 
+app.name = 'Setland Fotos';
+
 dotenv.config();
 
 // Configuração do Auto-Updater (GitHub Releases)
@@ -1141,6 +1143,50 @@ app.whenReady().then(() => {
     }
     return false;
   });
+
+  // ── Auto-Launch (Iniciar com o Windows) ──────────────────────────────
+  ipcMain.handle('app:getAutoLaunch', () => {
+    try {
+      const settings = app.getLoginItemSettings();
+      return settings.openAtLogin;
+    } catch (err) {
+      console.warn('[AutoLaunch] Falha ao consultar status:', err);
+      return false;
+    }
+  });
+
+  ipcMain.handle('app:setAutoLaunch', (_event, enable: boolean) => {
+    try {
+      if (app.isPackaged) {
+        app.setLoginItemSettings({
+          openAtLogin: enable,
+          path: process.execPath,
+          args: []
+        });
+      }
+      return true;
+    } catch (err) {
+      console.error('[AutoLaunch] Falha ao alternar inicialização:', err);
+      return false;
+    }
+  });
+
+  // Ativação inicial automática em produção na primeira execução
+  if (app.isPackaged) {
+    try {
+      const autoLaunchFlag = path.join(app.getPath('userData'), '.autolaunch_set');
+      if (!fs.existsSync(autoLaunchFlag)) {
+        app.setLoginItemSettings({
+          openAtLogin: true,
+          path: process.execPath,
+          args: []
+        });
+        fs.writeFileSync(autoLaunchFlag, 'true');
+      }
+    } catch (err) {
+      console.warn('[AutoLaunch] Aviso na configuração inicial:', err);
+    }
+  }
 
   // Checagem automática apenas quando o app estiver empacotado em produção
   if (app.isPackaged) {

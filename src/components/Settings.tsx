@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
-import { Save, HardDrive, Receipt, Image as ImageIcon, Ban, MessageCircle, QrCode, RefreshCw, Wifi, WifiOff, CheckCircle2, Loader2, LogOut } from 'lucide-react';
+import { Save, HardDrive, Receipt, Image as ImageIcon, Ban, MessageCircle, QrCode, RefreshCw, Wifi, WifiOff, CheckCircle2, Loader2, LogOut, MonitorPlay, Power } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { toast } from "sonner";
 import { supabase } from '@/lib/supabaseClient';
@@ -17,6 +17,48 @@ export default function Settings({ userRole }: SettingsProps) {
   const [waApiUrl, setWaApiUrl] = useState('');
   const [waInstance, setWaInstance] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [autoLaunch, setAutoLaunch] = useState(true);
+  const [isUpdatingAutoLaunch, setIsUpdatingAutoLaunch] = useState(false);
+
+  useEffect(() => {
+    const loadAutoLaunch = async () => {
+      const api = window.electronAPI || window.electron;
+      if (api?.getAutoLaunch) {
+        try {
+          const isEnabled = await api.getAutoLaunch();
+          setAutoLaunch(isEnabled);
+        } catch (e) {
+          console.warn('Erro ao ler auto-launch:', e);
+        }
+      }
+    };
+    if (userRole === 'dono') {
+      void loadAutoLaunch();
+    }
+  }, [userRole]);
+
+  const handleToggleAutoLaunch = async () => {
+    const api = window.electronAPI || window.electron;
+    if (!api?.setAutoLaunch) {
+      toast.info('Disponível apenas no aplicativo desktop empacotado.');
+      return;
+    }
+    const nextState = !autoLaunch;
+    setIsUpdatingAutoLaunch(true);
+    try {
+      await api.setAutoLaunch(nextState);
+      setAutoLaunch(nextState);
+      toast.success(
+        nextState 
+          ? 'Setland Fotos configurado para iniciar junto com o Windows!' 
+          : 'Inicialização automática com o Windows desativada.'
+      );
+    } catch (err) {
+      toast.error('Erro ao atualizar inicialização do Windows.');
+    } finally {
+      setIsUpdatingAutoLaunch(false);
+    }
+  };
 
   // Estados da Conexão Evolution API / WhatsApp
   const [connectionStatus, setConnectionStatus] = useState<'open' | 'close' | 'connecting' | 'unknown'>('unknown');
@@ -274,6 +316,52 @@ export default function Settings({ userRole }: SettingsProps) {
                 className="w-full p-4 rounded-xl border border-border bg-background text-foreground focus:outline-none focus:border-primary transition-colors resize-none text-sm"
               />
             </div>
+          </CardContent>
+        </Card>
+
+        {/* PAINEL: INICIALIZAÇÃO COM O WINDOWS */}
+        <Card className="shadow-sm md:col-span-2">
+          <CardHeader>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center border border-primary/20">
+                  <MonitorPlay className="h-5 w-5" />
+                </div>
+                <div>
+                  <CardTitle className="text-lg">Inicialização Automática com o Windows</CardTitle>
+                  <CardDescription className="mt-0.5">
+                    Abre o Setland Fotos automaticamente ao ligar o PC (recomendado para o Quiosque e o Caixa da Lojinha).
+                  </CardDescription>
+                </div>
+              </div>
+
+              {/* Botão Switch / Toggle */}
+              <div className="flex items-center gap-3">
+                <span className={`inline-flex items-center gap-1 text-xs font-semibold ${autoLaunch ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}`}>
+                  <Power className="h-3.5 w-3.5" />
+                  {autoLaunch ? 'Ativo' : 'Desativado'}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleToggleAutoLaunch}
+                  disabled={isUpdatingAutoLaunch}
+                  className={`relative inline-flex h-7 w-14 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                    autoLaunch ? 'bg-emerald-600' : 'bg-muted'
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${
+                      autoLaunch ? 'translate-x-7' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Esta opção é sincronizada com o Windows. O usuário também pode gerenciar esse comportamento a qualquer momento em <strong>Configurações do Windows &gt; Aplicativos &gt; Inicialização</strong> ou pelo <strong>Gerenciador de Tarefas (aba Inicializar)</strong>, onde o sistema aparece com o nome oficial <strong>Setland Fotos</strong>.
+            </p>
           </CardContent>
         </Card>
 
