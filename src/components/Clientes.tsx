@@ -31,7 +31,7 @@ export default function Clientes() {
   const [activeFilter, setActiveFilter] = useState('Todos');
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
-  const [syncModalClient, setSyncModalClient] = useState<any>(null);
+  const [syncModalClientId, setSyncModalClientId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
 
   const [isLoading, setIsLoading] = useState(true);
@@ -93,6 +93,11 @@ export default function Clientes() {
     () => clientsList.find((client: any) => client.id === selectedClientId) || null,
     [clientsList, selectedClientId]
   );
+
+  // Reflete o resultado do envio mesmo quando o modal já estava aberto.
+  const syncModalClient = syncModalClientId
+    ? clientsList.find(client => client.id === syncModalClientId)
+    : null;
 
   async function loadClients() {
     setIsLoading(true);
@@ -863,7 +868,7 @@ export default function Clientes() {
                           <div className="flex items-center gap-2.5">
                             <span className="font-mono tabular-figures text-xs text-muted-foreground">{client.date}</span>
                             <button
-                              onClick={(e) => { e.stopPropagation(); setSyncModalClient(client); }}
+                              onClick={(e) => { e.stopPropagation(); setSyncModalClientId(client.id); }}
                               className="p-1.5 rounded-full bg-muted/50 dark:bg-white/[0.06] hover:bg-muted dark:hover:bg-white/[0.12] transition-lux flex items-center justify-center border border-border/60 dark:border-white/10 shadow-sm active:scale-95"
                               title={
                                 !['PDV', 'Site'].includes(client.status) ? "Miniaturas salvas. Aguardando pagamento." :
@@ -975,7 +980,7 @@ export default function Clientes() {
                       <div className="flex items-center justify-between pt-3 mt-3 border-t border-border-dashed dark:border-white/[0.06]">
                         {/* Status Nuvem */}
                         <button
-                          onClick={(e) => { e.stopPropagation(); setSyncModalClient(client); }}
+                          onClick={(e) => { e.stopPropagation(); setSyncModalClientId(client.id); }}
                           className="p-1.5 rounded-full hover:bg-muted transition-colors flex items-center justify-center"
                           title="Sincronização Google Drive"
                         >
@@ -1050,7 +1055,7 @@ export default function Clientes() {
       />
       <DriveSyncModal 
         isOpen={!!syncModalClient}
-        onClose={() => setSyncModalClient(null)}
+        onClose={() => setSyncModalClientId(null)}
         client={syncModalClient}
       />
 

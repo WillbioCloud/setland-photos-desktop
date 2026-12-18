@@ -1,7 +1,7 @@
 {
   "name": "setland-photos-desktop",
   "private": true,
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Terminal Quiosque e PDV Setland Fotos",
   "author": "Setland",
   "type": "module",
@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && node --max-old-space-size=6144 ./node_modules/vite/bin/vite.js build && electron-builder",
+    "package": "node --max-old-space-size=6144 ./node_modules/vite/bin/vite.js build && electron-builder --publish never",
     "preview": "vite preview"
   },
   "dependencies": {

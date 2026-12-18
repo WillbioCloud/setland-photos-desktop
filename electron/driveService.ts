@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { app } from 'electron';
 
+const DRIVE_TIMEOUT_MS = 30_000;
 let driveClient: drive_v3.Drive | null = null;
 
 function getDriveClient(): drive_v3.Drive {
@@ -18,14 +19,24 @@ function getDriveClient(): drive_v3.Drive {
   }
 
   const creds = JSON.parse(fs.readFileSync(CREDENTIALS_PATH, 'utf-8'));
-  const oauth2Client = new google.auth.OAuth2(
-    creds.client_id,
-    creds.client_secret,
-    'https://developers.google.com/oauthplayground'
-  );
+  const oauth2Client = new google.auth.OAuth2({
+    clientId: creds.client_id,
+    clientSecret: creds.client_secret,
+    redirectUri: 'https://developers.google.com/oauthplayground',
+    // A renovação do token usa uma requisição separada da API do Drive.
+    transporterOptions: {
+      timeout: DRIVE_TIMEOUT_MS,
+      // Evita repetir duas vezes a espera de 30 s quando não há resposta.
+      retryConfig: { noResponseRetries: 0 },
+    },
+  });
 
   oauth2Client.setCredentials({ refresh_token: creds.refresh_token });
-  driveClient = google.drive({ version: 'v3', auth: oauth2Client });
+  driveClient = google.drive({
+    version: 'v3',
+    auth: oauth2Client,
+    timeout: DRIVE_TIMEOUT_MS,
+  });
   return driveClient;
 }
 
@@ -65,6 +76,7 @@ export async function ensureClientFolder(
         return res.data.id;
       }
     } catch (err: any) {
+      if (err?.config?.signal?.aborted) throw err;
       console.warn(`[Drive] Pasta com ID ${existingFolderId} não pôde ser recuperada:`, err?.message || err);
     }
   }
@@ -88,6 +100,7 @@ export async function ensureClientFolder(
       }
     }
   } catch (searchErr: any) {
+    if (searchErr?.config?.signal?.aborted) throw searchErr;
     console.warn('[Drive] Aviso ao pesquisar pasta por nome no Drive:', searchErr?.message || searchErr);
   }
 
@@ -131,6 +144,7 @@ export async function uploadPhoto(filePath: string, folderId: string, fileName: 
       return checkRes.data.files[0].id;
     }
   } catch (chkErr: any) {
+    if (chkErr?.config?.signal?.aborted) throw chkErr;
     console.warn(`[Drive] Aviso ao verificar existência de ${fileName}:`, chkErr?.message || chkErr);
   }
 

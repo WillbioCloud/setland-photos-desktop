@@ -8,6 +8,14 @@ import { processSingleImage } from './imageProcessor';
 import { createClientFolder, ensureClientFolder, uploadPhoto, sanitizeDriveFolderId } from './driveService';
 import dotenv from 'dotenv';
 import { autoUpdater } from 'electron-updater';
+import dns from 'node:dns';
+import net from 'node:net';
+
+// Prioriza IPv4 quando a rede anuncia IPv6 sem uma rota funcional.
+dns.setDefaultResultOrder('ipv4first');
+if (typeof net.setDefaultAutoSelectFamily === 'function') {
+  net.setDefaultAutoSelectFamily(false);
+}
 
 app.name = 'Setland Fotos';
 
@@ -246,7 +254,9 @@ async function startOnlineOrdersWorker() {
   // Executa a cada 15 segundos
   setInterval(async () => {
     if (isProcessingOnlineOrders) return;
-    
+    isProcessingOnlineOrders = true;
+    let currentOrderId: string | null = null;
+
     try {
       // 1. Busca 1 pedido pago que ainda não foi entregue
       const { data: orders, error: fetchErr } = await supabase
@@ -259,12 +269,20 @@ async function startOnlineOrdersWorker() {
       if (fetchErr) throw fetchErr;
       if (!orders || orders.length === 0) return;
 
-      isProcessingOnlineOrders = true;
       const order = orders[0];
-      console.log(`\n[Robô Online] Processando nova venda web! ID: ${order.id}`);
 
-      // 2. Trava o pedido para evitar concorrência (caso a rede engasgue)
-      await supabase.from('online_orders').update({ payment_status: 'processing' }).eq('id', order.id);
+      // 2. Só processa e libera pedidos reservados por esta execução.
+      const { data: claimedOrder, error: claimErr } = await supabase
+        .from('online_orders')
+        .update({ payment_status: 'processing' })
+        .eq('id', order.id)
+        .eq('payment_status', 'paid')
+        .select('id')
+        .maybeSingle();
+      if (claimErr) throw claimErr;
+      if (!claimedOrder) return;
+      currentOrderId = claimedOrder.id;
+      console.log(`\n[Robô Online] Processando nova venda web! ID: ${order.id}`);
 
       // 3. Busca Configurações Globais (Drive ID e Webhook do n8n)
       const { data: settings } = await supabase
@@ -362,7 +380,15 @@ async function startOnlineOrdersWorker() {
       }
 
       // 8. Atualiza o pedido para Entregue
-      await supabase.from('online_orders').update({ payment_status: 'delivered' }).eq('id', order.id);
+      await supabase
+        .from('online_orders')
+        .update({ payment_status: 'delivered' })
+        .eq('id', currentOrderId)
+        .eq('payment_status', 'processing')
+        .select('id')
+        .single()
+        .throwOnError();
+      currentOrderId = null;
       
       if (photos.length > 0) {
         await supabase.from('photo_sessions').update({ drive_status: 'synced', drive_folder_id: folderId }).eq('id', photos[0].session_id);
@@ -374,7 +400,18 @@ async function startOnlineOrdersWorker() {
 
     } catch (err) {
       console.error('[Robô Online] Erro ao processar fila:', err);
-      // Libera o lock para próxima tentativa em caso de timeout
+      if (currentOrderId) {
+        try {
+          await supabase
+            .from('online_orders')
+            .update({ payment_status: 'paid' })
+            .eq('id', currentOrderId)
+            .eq('payment_status', 'processing')
+            .throwOnError();
+        } catch (releaseErr) {
+          console.error(`[Robô Online] Falha ao liberar pedido ${currentOrderId}:`, releaseErr);
+        }
+      }
     } finally {
       isProcessingOnlineOrders = false;
     }
